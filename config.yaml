@@ -1,0 +1,13 @@
+timezone: "Asia/Kuala_Lumpur"
+debug: false
+llm_metrics: "http://localhost:9000/metrics" # Standard OpenAI Chat endpoint
+llm_model: "LLM"
+
+
+
+# --- INFLUXDB ---
+influx_db: true # Set to false to disable writing to InfluxDB during testing
+influx_url: "http://your-influxdb-url:8086"
+influx_org: "your-org"
+influx_bucket: "your-bucket"
+poll_interval_seconds: 10
