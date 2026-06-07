@@ -197,7 +197,7 @@
       "fieldConfig": {
         "defaults": {
           "color": {
-            "mode": "none"
+            "mode": "thresholds"
           },
           "custom": {
             "align": "auto",
@@ -260,7 +260,7 @@
       "fieldConfig": {
         "defaults": {
           "color": {
-            "mode": "none"
+            "mode": "thresholds"
           },
           "custom": {
             "align": "auto",
@@ -323,7 +323,7 @@
       "fieldConfig": {
         "defaults": {
           "color": {
-            "mode": "none"
+            "mode": "thresholds"
           },
           "custom": {
             "align": "auto",

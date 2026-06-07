@@ -1,6 +1,6 @@
 requests==2.31.0
 PyYAML==6.0.1
 python-dotenv==1.0.1
-jetson-stats==4.2.3
+jetson-stats==4.3.2
 influxdb-client==1.40.0
 python-telegram-bot==20.8

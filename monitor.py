@@ -59,17 +59,45 @@ def get_current_metrics(jetson):
     # 1. Jetson Vitals
     if jetson.ok():
         metrics['cpu'] = jetson.cpu
-        metrics['gpu'] = jetson.gpu.get('val', 0) if isinstance(jetson.gpu, dict) else jetson.gpu
-        metrics['ram'] = jetson.memory.get('RAM', {}).get('used', 0) / 1024 / 1024 # MB
         
+        # Robust GPU
+        try:
+            if hasattr(jetson, 'stats') and 'GPU' in jetson.stats:
+                metrics['gpu'] = jetson.stats['GPU']
+            elif hasattr(jetson.gpu, 'get'):
+                metrics['gpu'] = jetson.gpu.get('val', 0)
+            elif isinstance(jetson.gpu, (int, float)):
+                metrics['gpu'] = jetson.gpu
+            else:
+                metrics['gpu'] = 0
+        except Exception:
+            metrics['gpu'] = 0
+            
+        # Robust RAM
+        try:
+            metrics['ram'] = jetson.memory['RAM']['used'] / 1024 / 1024 # MB
+        except Exception:
+            metrics['ram'] = 0
+            
+        # Robust Temps
         metrics['temps'] = {}
-        for name, data in jetson.temperature.items():
-            if isinstance(data, dict) and 'temp' in data:
-                metrics['temps'][name] = data['temp']
-            elif isinstance(data, (int, float)):
-                metrics['temps'][name] = data
+        try:
+            for name, data in jetson.temperature.items():
+                try:
+                    if hasattr(data, 'get') and data.get('temp') is not None:
+                        metrics['temps'][name] = data.get('temp')
+                    elif isinstance(data, (int, float)):
+                        metrics['temps'][name] = data
+                except Exception:
+                    continue
+        except Exception:
+            pass
                 
-        metrics['power'] = jetson.power.get('tot', {}).get('power', 0) if isinstance(jetson.power, dict) else 0
+        # Robust Power
+        try:
+            metrics['power'] = jetson.power['tot']['power']
+        except Exception:
+            metrics['power'] = 0
 
     # 2. vLLM Tokens/Sec
     current_tokens = get_vllm_tokens()
@@ -112,10 +140,15 @@ async def influx_push_task(jetson):
             p.field("ram_used_mb", float(metrics.get('ram', 0)))
             
             if 'cpu' in metrics:
-                for name, stats in metrics['cpu'].items():
-                    if isinstance(stats, dict):
-                        util = stats.get('user', 0) + stats.get('nice', 0) + stats.get('system', 0)
-                        p.field(f"cpu_{name}_util", float(util))
+                try:
+                    for name, stats in metrics['cpu'].items():
+                        try:
+                            util = stats['user'] + stats['nice'] + stats['system']
+                            p.field(f"cpu_{name}_util", float(util))
+                        except Exception:
+                            continue
+                except Exception:
+                    pass
             
             if 'temps' in metrics:
                 for name, temp in metrics['temps'].items():
@@ -139,8 +172,12 @@ async def status_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("Metrics are currently unavailable.")
         return
 
-    cpu_total = metrics.get('cpu', {}).get('total', {})
-    cpu_avg = cpu_total.get('user', 0) + cpu_total.get('nice', 0) + cpu_total.get('system', 0) if isinstance(cpu_total, dict) else 0
+    cpu_avg = 0
+    try:
+        cpu_total = metrics['cpu']['total']
+        cpu_avg = cpu_total['user'] + cpu_total['nice'] + cpu_total['system']
+    except Exception:
+        pass
     
     temps = metrics.get('temps', {})
     cpu_temp = temps.get('CPU', temps.get('cpu', 'N/A'))
