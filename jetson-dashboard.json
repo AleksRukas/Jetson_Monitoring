@@ -117,7 +117,7 @@
             "type": "influxdb",
             "uid": "${DS_INFLUXDB}"
           },
-          "query": "from(bucket: v.bucket)\n  |> range(v.timeRange)\n  |> filter(fn: (r) => r[\"_measurement\"] == v.measurement)\n  |> filter(fn: (r) => r[\"_field\"] == \"gpu_load\")\n  |> last()",
+          "query": "from(bucket: v.bucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r[\"_measurement\"] == v.measurement)\n  |> filter(fn: (r) => r[\"_field\"] == \"gpu_load\")\n  |> last()",
           "refId": "A"
         }
       ],
@@ -182,7 +182,7 @@
             "type": "influxdb",
             "uid": "${DS_INFLUXDB}"
           },
-          "query": "from(bucket: v.bucket)\n  |> range(v.timeRange)\n  |> filter(fn: (r) => r[\"_measurement\"] == v.measurement)\n  |> filter(fn: (r) => r[\"_field\"] == \"cpu_total_util\")\n  |> last()",
+          "query": "from(bucket: v.bucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r[\"_measurement\"] == v.measurement)\n  |> filter(fn: (r) => r[\"_field\"] == \"cpu_total_util\")\n  |> last()",
           "refId": "A"
         }
       ],
@@ -245,7 +245,7 @@
             "type": "influxdb",
             "uid": "${DS_INFLUXDB}"
           },
-          "query": "from(bucket: v.bucket)\n  |> range(v.timeRange)\n  |> filter(fn: (r) => r[\"_measurement\"] == v.measurement)\n  |> filter(fn: (r) => r[\"_field\"] == \"power_mw\")\n  |> last()\n  |> map(fn: (r) => ({ _time: r._time, _value: r._value / 1000.0, _field: r._field }))",
+          "query": "from(bucket: v.bucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r[\"_measurement\"] == v.measurement)\n  |> filter(fn: (r) => r[\"_field\"] == \"power_mw\")\n  |> last()\n  |> map(fn: (r) => ({ _time: r._time, _value: r._value / 1000.0, _field: r._field }))",
           "refId": "A"
         }
       ],
@@ -308,7 +308,7 @@
             "type": "influxdb",
             "uid": "${DS_INFLUXDB}"
           },
-          "query": "from(bucket: v.bucket)\n  |> range(v.timeRange)\n  |> filter(fn: (r) => r[\"_measurement\"] == v.measurement)\n  |> filter(fn: (r) => r[\"_field\"] == \"ram_used_mb\")\n  |> last()",
+          "query": "from(bucket: v.bucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r[\"_measurement\"] == v.measurement)\n  |> filter(fn: (r) => r[\"_field\"] == \"ram_used_mb\")\n  |> last()",
           "refId": "A"
         }
       ],
@@ -371,7 +371,7 @@
             "type": "influxdb",
             "uid": "${DS_INFLUXDB}"
           },
-          "query": "from(bucket: v.bucket)\n  |> range(v.timeRange)\n  |> filter(fn: (r) => r[\"_measurement\"] == v.measurement)\n  |> filter(fn: (r) => r[\"_field\"] == \"tokens_per_sec\")\n  |> last()",
+          "query": "from(bucket: v.bucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r[\"_measurement\"] == v.measurement)\n  |> filter(fn: (r) => r[\"_field\"] == \"tokens_per_sec\")\n  |> last()",
           "refId": "A"
         }
       ],
@@ -442,7 +442,7 @@
             "type": "influxdb",
             "uid": "${DS_INFLUXDB}"
           },
-          "query": "from(bucket: v.bucket)\n  |> range(v.timeRange)\n  |> filter(fn: (r) => r[\"_measurement\"] == v.measurement)\n  |> filter(fn: (r) => r[\"_field\"] == \"temp_cpu\")\n  |> last()",
+          "query": "from(bucket: v.bucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r[\"_measurement\"] == v.measurement)\n  |> filter(fn: (r) => r[\"_field\"] == \"temp_cpu\")\n  |> last()",
           "refId": "A"
         }
       ],
@@ -513,7 +513,7 @@
             "type": "influxdb",
             "uid": "${DS_INFLUXDB}"
           },
-          "query": "from(bucket: v.bucket)\n  |> range(v.timeRange)\n  |> filter(fn: (r) => r[\"_measurement\"] == v.measurement)\n  |> filter(fn: (r) => r[\"_field\"] == \"temp_gpu\")\n  |> last()",
+          "query": "from(bucket: v.bucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r[\"_measurement\"] == v.measurement)\n  |> filter(fn: (r) => r[\"_field\"] == \"temp_gpu\")\n  |> last()",
           "refId": "A"
         }
       ],
@@ -584,7 +584,7 @@
             "type": "influxdb",
             "uid": "${DS_INFLUXDB}"
           },
-          "query": "from(bucket: v.bucket)\n  |> range(v.timeRange)\n  |> filter(fn: (r) => r[\"_measurement\"] == v.measurement)\n  |> filter(fn: (r) => r[\"_field\"] == \"temp_nvme\")\n  |> last()",
+          "query": "from(bucket: v.bucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r[\"_measurement\"] == v.measurement)\n  |> filter(fn: (r) => r[\"_field\"] == \"temp_nvme\")\n  |> last()",
           "refId": "A"
         }
       ],
@@ -683,7 +683,7 @@
             "type": "influxdb",
             "uid": "${DS_INFLUXDB}"
           },
-          "query": "from(bucket: v.bucket)\n  |> range(v.timeRange)\n  |> filter(fn: (r) => r[\"_measurement\"] == v.measurement)\n  |> filter(fn: (r) => r[\"_field\"] == \"gpu_load\" or r[\"_field\"] == \"cpu_total_util\")\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> yield(name: \"mean\")",
+          "query": "from(bucket: v.bucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r[\"_measurement\"] == v.measurement)\n  |> filter(fn: (r) => r[\"_field\"] == \"gpu_load\" or r[\"_field\"] == \"cpu_total_util\")\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> yield(name: \"mean\")",
           "refId": "A"
         }
       ],
@@ -769,7 +769,7 @@
             "type": "influxdb",
             "uid": "${DS_INFLUXDB}"
           },
-          "query": "from(bucket: v.bucket)\n  |> range(v.timeRange)\n  |> filter(fn: (r) => r[\"_measurement\"] == v.measurement)\n  |> filter(fn: (r) => r[\"_field\"] == \"tokens_per_sec\")\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> yield(name: \"mean\")",
+          "query": "from(bucket: v.bucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r[\"_measurement\"] == v.measurement)\n  |> filter(fn: (r) => r[\"_field\"] == \"tokens_per_sec\")\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> yield(name: \"mean\")",
           "refId": "A"
         }
       ],
@@ -868,7 +868,7 @@
             "type": "influxdb",
             "uid": "${DS_INFLUXDB}"
           },
-          "query": "from(bucket: v.bucket)\n  |> range(v.timeRange)\n  |> filter(fn: (r) => r[\"_measurement\"] == v.measurement)\n  |> filter(fn: (r) => r[\"_field\"] =~ /^temp_/)\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> yield(name: \"mean\")",
+          "query": "from(bucket: v.bucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r[\"_measurement\"] == v.measurement)\n  |> filter(fn: (r) => r[\"_field\"] =~ /^temp_/)\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> yield(name: \"mean\")",
           "refId": "A"
         }
       ],
@@ -1004,7 +1004,7 @@
             "type": "influxdb",
             "uid": "${DS_INFLUXDB}"
           },
-          "query": "from(bucket: v.bucket)\n  |> range(v.timeRange)\n  |> filter(fn: (r) => r[\"_measurement\"] == v.measurement)\n  |> filter(fn: (r) => r[\"_field\"] == \"power_mw\")\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> map(fn: (r) => ({ _time: r._time, _value: r._value / 1000.0, _field: r._field }))\n  |> yield(name: \"mean\")",
+          "query": "from(bucket: v.bucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r[\"_measurement\"] == v.measurement)\n  |> filter(fn: (r) => r[\"_field\"] == \"power_mw\")\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> map(fn: (r) => ({ _time: r._time, _value: r._value / 1000.0, _field: r._field }))\n  |> yield(name: \"mean\")",
           "refId": "A"
         },
         {
@@ -1012,7 +1012,7 @@
             "type": "influxdb",
             "uid": "${DS_INFLUXDB}"
           },
-          "query": "from(bucket: v.bucket)\n  |> range(v.timeRange)\n  |> filter(fn: (r) => r[\"_measurement\"] == v.measurement)\n  |> filter(fn: (r) => r[\"_field\"] == \"ram_used_mb\")\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> yield(name: \"mean\")",
+          "query": "from(bucket: v.bucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r[\"_measurement\"] == v.measurement)\n  |> filter(fn: (r) => r[\"_field\"] == \"ram_used_mb\")\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> yield(name: \"mean\")",
           "refId": "B"
         }
       ],
@@ -1111,7 +1111,7 @@
             "type": "influxdb",
             "uid": "${DS_INFLUXDB}"
           },
-          "query": "from(bucket: v.bucket)\n  |> range(v.timeRange)\n  |> filter(fn: (r) => r[\"_measurement\"] == v.measurement)\n  |> filter(fn: (r) => r[\"_field\"] =~ /^cpu_CPU[0-9]+_util$/)\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> yield(name: \"mean\")",
+          "query": "from(bucket: v.bucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r[\"_measurement\"] == v.measurement)\n  |> filter(fn: (r) => r[\"_field\"] =~ /^cpu_CPU[0-9]+_util$/)\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> yield(name: \"mean\")",
           "refId": "A"
         }
       ],
