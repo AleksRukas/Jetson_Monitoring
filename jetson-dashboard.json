@@ -245,7 +245,7 @@
             "type": "influxdb",
             "uid": "${DS_INFLUXDB}"
           },
-          "query": "from(bucket: v.bucket)\n  |> range(v.timeRange)\n  |> filter(fn: (r) => r[\"_measurement\"] == v.measurement)\n  |> filter(fn: (r) => r[\"_field\"] == \"power_mw\")\n  |> map(fn: (r) => ({ r with _value: r._value / 1000.0 }))\n  |> last()",
+          "query": "from(bucket: v.bucket)\n  |> range(v.timeRange)\n  |> filter(fn: (r) => r[\"_measurement\"] == v.measurement)\n  |> filter(fn: (r) => r[\"_field\"] == \"power_mw\")\n  |> last()\n  |> map(fn: (r) => ({ _time: r._time, _value: r._value / 1000.0, _field: r._field }))",
           "refId": "A"
         }
       ],
@@ -1004,7 +1004,7 @@
             "type": "influxdb",
             "uid": "${DS_INFLUXDB}"
           },
-          "query": "from(bucket: v.bucket)\n  |> range(v.timeRange)\n  |> filter(fn: (r) => r[\"_measurement\"] == v.measurement)\n  |> filter(fn: (r) => r[\"_field\"] == \"power_mw\")\n  |> map(fn: (r) => ({ r with _value: r._value / 1000.0 }))\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> yield(name: \"mean\")",
+          "query": "from(bucket: v.bucket)\n  |> range(v.timeRange)\n  |> filter(fn: (r) => r[\"_measurement\"] == v.measurement)\n  |> filter(fn: (r) => r[\"_field\"] == \"power_mw\")\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> map(fn: (r) => ({ _time: r._time, _value: r._value / 1000.0, _field: r._field }))\n  |> yield(name: \"mean\")",
           "refId": "A"
         },
         {
@@ -1152,24 +1152,6 @@
   ],
   "templating": {
     "list": [
-      {
-        "current": {
-          "selected": false,
-          "text": "default",
-          "value": "default"
-        },
-        "hide": 0,
-        "includeAll": false,
-        "label": "Data Source",
-        "multi": false,
-        "name": "DS_INFLUXDB",
-        "options": [],
-        "query": "influxdb",
-        "refresh": 1,
-        "regex": "",
-        "skipUrlSync": false,
-        "type": "datasource"
-      },
       {
         "current": {
           "selected": true,
