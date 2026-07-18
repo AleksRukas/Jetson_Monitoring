@@ -75,6 +75,8 @@ docker run -d \
 
 ## 📈 Grafana Dashboard
 
+![Jetson Hardware Monitor Dashboard](Dashboard.JPG)
+
 Included in this repository is `jetson-dashboard.json`. To use it:
 1. Open Grafana and navigate to **Dashboards** > **Import**.
 2. Upload the `jetson-dashboard.json` file.
