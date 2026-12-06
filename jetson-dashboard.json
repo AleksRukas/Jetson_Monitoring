@@ -641,7 +641,7 @@
           "refId": "A"
         }
       ],
-      "title": "vLLM Tokens/sec",
+      "title": "Tokens/sec (TPS)",
       "type": "timeseries"
     },
     {
