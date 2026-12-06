@@ -1,11 +1,11 @@
 # 🚀 Jetson Orin AGX Monitoring Service
 
-A lightweight, container-ready Python monitoring service designed specifically for the NVIDIA Jetson Orin AGX. This tool monitors system hardware vitals alongside vLLM performance metrics, pushing data to InfluxDB for Grafana visualization and serving real-time updates via a Telegram Bot.
+A lightweight, container-ready Python monitoring service designed specifically for the NVIDIA Jetson Orin AGX. This tool monitors system hardware vitals alongside **vLLM** and **`llama.cpp` (`llama-server`)** performance metrics, pushing data to InfluxDB for Grafana visualization and serving real-time updates via a Telegram Bot.
 
 ## ✨ Features
 
 - **🖥️ Hardware Monitoring**: Tracks CPU/GPU utilization, memory usage, power consumption (Watts), and thermal data across multiple zones (CPU, GPU, NVMe).
-- **⚡ LLM Metrics**: Fetches and calculates tokens-per-second (TPS) throughput directly from your vLLM Prometheus metrics endpoint.
+- **⚡ LLM Metrics**: Fetches and calculates generation tokens-per-second (TPS) throughput directly from your **vLLM** (`vllm:generation_tokens_total`) or **`llama.cpp` (`llamacpp:n_decode_total`)** Prometheus `/metrics` endpoint.
 - **📊 InfluxDB & Grafana**: Continuously streams time-series data to InfluxDB, paired with a pre-configured Grafana dashboard template for gorgeous, real-time visual dashboards.
 - **🤖 Telegram Bot Integration**: Offers on-demand vitals and status reports via Telegram commands (`/status` or `/vitals`).
 
@@ -37,7 +37,7 @@ Edit `config.yaml` to match your local setup:
 ```yaml
 timezone: "Asia/Kuala_Lumpur"
 debug: false
-llm_metrics: "http://localhost:9000/metrics" # Your vLLM metrics endpoint
+llm_metrics: "http://localhost:9000/metrics" # Your vLLM or llama.cpp (/metrics) endpoint
 
 # --- INFLUXDB ---
 influx_db: true
@@ -46,6 +46,8 @@ influx_org: "your-org"
 influx_bucket: "your-bucket"
 poll_interval_seconds: 10
 ```
+
+> **Note for `llama.cpp` (`llama-server`) users:** Start `llama-server` with the `--metrics` flag so the Prometheus `/metrics` endpoint is enabled. No InfluxDB or Grafana schema changes are needed — both backends write to the same `tokens_per_sec` field.
 
 ## ▶️ Usage
 

@@ -1,12 +1,12 @@
 """
 =============================================================================
 Script Name: Jetson Orin AGX Monitoring Service
-Version: 1.2.0
+Version: 1.3.0
 Description: Monitors NVIDIA Jetson Orin AGX vitals (CPU, GPU, RAM, Power,
-             Temperatures including NVMe SSD) and vLLM decode throughput
-             (generation Tokens/sec). It pushes metrics to InfluxDB for
-             Grafana visualization and provides on-demand status updates via
-             a Telegram bot.
+             Temperatures including NVMe SSD) and LLM decode throughput
+             (generation Tokens/sec) for vLLM and llama.cpp. It pushes metrics
+             to InfluxDB for Grafana visualization and provides on-demand
+             status updates via a Telegram bot.
 =============================================================================
 """
 
@@ -79,9 +79,11 @@ class TpsCalculator:
     def __init__(self):
         self._last_tokens = None
         self._last_time = None
-        # Parse Prometheus generation_tokens_total (including scientific notation)
-        self._vllm_gen_re = re.compile(
-            r"^vllm:generation_tokens_total(?:\{[^}]*\})?\s+([0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)"
+        # Parse Prometheus generation tokens counter for vLLM and llama.cpp (including scientific notation)
+        # Note: llama.cpp only updates tokens_predicted_total after a request finishes,
+        # whereas n_decode_total increments live on every decode step.
+        self._llm_gen_re = re.compile(
+            r"^(?:vllm:generation_tokens_total|llamacpp:n_decode_total)(?:\{[^}]*\})?\s+([0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)"
         )
 
     def _get_total_tokens(self):
@@ -91,21 +93,21 @@ class TpsCalculator:
             gen_tokens = 0
             found = False
             for line in res.text.splitlines():
-                gen_match = self._vllm_gen_re.match(line)
+                gen_match = self._llm_gen_re.match(line)
                 if gen_match:
                     gen_tokens += float(gen_match.group(1))
                     found = True
             if not found:
                 if config.get("debug"):
-                    print(f"DEBUG: vLLM metrics returned but no matching lines. URL: {config['llm_metrics']}")
+                    print(f"DEBUG: LLM metrics returned but no matching lines. URL: {config['llm_metrics']}")
                     print(f"DEBUG: First 500 chars of response:\n{res.text[:500]}")
                 return None
             if config.get("debug"):
-                print(f"DEBUG: vLLM generation tokens: {gen_tokens}")
+                print(f"DEBUG: LLM generation tokens: {gen_tokens}")
             return gen_tokens
         except requests.RequestException as e:
             if config.get("debug"):
-                print(f"Error fetching vLLM metrics: {e}")
+                print(f"Error fetching LLM metrics: {e}")
             return None
 
     def calculate(self):
@@ -190,7 +192,7 @@ async def get_current_metrics(jetson, tps_calculator):
         if config.get("debug"):
             print(f"DEBUG: Exception fetching NVMe temps: {e}")
 
-    # 3. vLLM Tokens/Sec
+    # 3. LLM Tokens/Sec (vLLM / llama.cpp)
     metrics['tps'] = await loop.run_in_executor(None, tps_calculator.calculate)
     return metrics
 
@@ -273,7 +275,7 @@ async def status_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     msg = (
         f"🤖 *Jetson Orin AGX Status*\n\n"
-        f"⚡ *vLLM TPS*: `{metrics.get('tps', 0):.2f} tokens/s`\n"
+        f"⚡ *LLM TPS*: `{metrics.get('tps', 0):.2f} tokens/s`\n"
         f"🖥️ *CPU Avg Load*: `{cpu_avg:.1f}%`\n"
         f"🎮 *GPU Load*: `{metrics.get('gpu', 0)}%`\n"
         f"🔋 *Power*: `{metrics.get('power', 0) / 1000:.2f} W`\n"
