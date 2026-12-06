@@ -1,3 +1,15 @@
+"""
+=============================================================================
+Script Name: Jetson Orin AGX Monitoring Service
+Version: 1.2.0
+Description: Monitors NVIDIA Jetson Orin AGX vitals (CPU, GPU, RAM, Power,
+             Temperatures including NVMe SSD) and vLLM decode throughput
+             (generation Tokens/sec). It pushes metrics to InfluxDB for
+             Grafana visualization and provides on-demand status updates via
+             a Telegram bot.
+=============================================================================
+"""
+
 import os
 import time
 import yaml
