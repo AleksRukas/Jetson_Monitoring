@@ -1,18 +1,10 @@
-"""
-=============================================================================
-Script Name: Jetson Orin AGX Monitoring Service
-Version: 1.1.0
-Description: Monitors NVIDIA Jetson Orin AGX vitals (CPU, GPU, RAM, Power,
-             Temperatures) and vLLM throughput (Tokens/sec). It pushes
-             metrics to InfluxDB for Grafana visualization and provides
-             status updates on demand via a Telegram bot.
-=============================================================================
-"""
-
 import os
 import time
 import yaml
+import re
 import asyncio
+import subprocess
+import json
 import requests
 from dotenv import load_dotenv
 from jtop import jtop
@@ -31,36 +23,100 @@ INFLUX_TOKEN = os.getenv("INFLUX_TOKEN")
 with open("config.yaml", "r") as f:
     config = yaml.safe_load(f)
 
-# State variables for TPS calculation
-last_vllm_tokens = None
-last_vllm_time = None
-
-def get_vllm_tokens():
+def get_nvme_temp(dev):
+    """
+    Reads the temperature from an NVMe drive using nvme-cli.
+    Returns temperature in Celsius or None if failed.
+    This function is self-contained to avoid module import issues in Docker.
+    """
     try:
-        res = requests.get(config["llm_metrics"], timeout=5)
-        prompt_tokens = 0
-        gen_tokens = 0
-        # Standard prometheus metric parsing
-        for line in res.text.splitlines():
-            if line.startswith('vllm:prompt_tokens_total'):
-                prompt_tokens += float(line.split()[-1])
-            elif line.startswith('vllm:generation_tokens_total'):
-                gen_tokens += float(line.split()[-1])
-        return prompt_tokens + gen_tokens
+        # Run the command with sudo. Ensure 'nvme-cli' is installed in the container
+        # and the docker user has passwordless sudo rights for this command.
+        result = subprocess.run(
+            ['sudo', 'nvme', 'smart-log', dev, '-o', 'json'],
+            capture_output=True,
+            text=True,
+            timeout=10
+        )
+        
+        if result.returncode != 0:
+            return None
+
+        data = json.loads(result.stdout)
+        t = data.get('temperature')
+        if t is None:
+            return None
+
+        # nvme-cli returns Kelvin if value > 200, else Celsius
+        temp_c = t - 273.15 if t > 200 else float(t)
+        return temp_c
+
+    except json.JSONDecodeError as e:
+        if config.get("debug"):
+            print(f"DEBUG: Failed to parse nvme-cli JSON: {e}")
+        return None
+    except subprocess.TimeoutExpired:
+        return None
     except Exception as e:
         if config.get("debug"):
-            print(f"Error fetching vLLM metrics: {e}")
+            print(f"DEBUG: Unexpected error in get_nvme_temp: {e}")
         return None
 
-def get_current_metrics(jetson):
-    global last_vllm_tokens, last_vllm_time
-    metrics = {}
+class TpsCalculator:
+    """A helper class to encapsulate TPS calculation state."""
+    def __init__(self):
+        self._last_tokens = None
+        self._last_time = None
+        # Parse Prometheus generation_tokens_total (including scientific notation)
+        self._vllm_gen_re = re.compile(
+            r"^vllm:generation_tokens_total(?:\{[^}]*\})?\s+([0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)"
+        )
+
+    def _get_total_tokens(self):
+        try:
+            res = requests.get(config["llm_metrics"], timeout=5)
+            res.raise_for_status()
+            gen_tokens = 0
+            found = False
+            for line in res.text.splitlines():
+                gen_match = self._vllm_gen_re.match(line)
+                if gen_match:
+                    gen_tokens += float(gen_match.group(1))
+                    found = True
+            if not found:
+                if config.get("debug"):
+                    print(f"DEBUG: vLLM metrics returned but no matching lines. URL: {config['llm_metrics']}")
+                    print(f"DEBUG: First 500 chars of response:\n{res.text[:500]}")
+                return None
+            if config.get("debug"):
+                print(f"DEBUG: vLLM generation tokens: {gen_tokens}")
+            return gen_tokens
+        except requests.RequestException as e:
+            if config.get("debug"):
+                print(f"Error fetching vLLM metrics: {e}")
+            return None
+
+    def calculate(self):
+        current_tokens = self._get_total_tokens()
+        current_time = time.time()
+        tps = 0.0
+        if current_tokens is not None and self._last_tokens is not None and self._last_time is not None:
+            dt = current_time - self._last_time
+            if dt > 0:
+                tps = (current_tokens - self._last_tokens) / dt
+        self._last_tokens = current_tokens
+        self._last_time = current_time
+        return tps if tps > 0 else 0.0
+
+async def get_current_metrics(jetson, tps_calculator):
+    metrics = {'temps': {}}
+    loop = asyncio.get_running_loop()
     
-    # 1. Jetson Vitals
+    # 1. Jetson Vitals (jtop is sync)
     if jetson.ok():
         metrics['cpu'] = jetson.cpu
         
-        # Robust GPU
+        # Robust GPU Load
         try:
             if hasattr(jetson, 'stats') and 'GPU' in jetson.stats:
                 metrics['gpu'] = jetson.stats['GPU']
@@ -79,15 +135,24 @@ def get_current_metrics(jetson):
         except Exception:
             metrics['ram'] = 0
             
-        # Robust Temps
-        metrics['temps'] = {}
+        # Robust Temps (from jtop)
         try:
             for name, data in jetson.temperature.items():
                 try:
+                    temp = None
                     if hasattr(data, 'get') and data.get('temp') is not None:
-                        metrics['temps'][name] = data.get('temp')
+                        temp = data.get('temp')
                     elif isinstance(data, (int, float)):
-                        metrics['temps'][name] = data
+                        temp = data
+                    
+                    # SANITY CHECK: Filter out invalid temps (like -256)
+                    # Valid Jetson temps are typically 0-85°C. 
+                    # We allow up to 150°C to catch high loads but filter hardware errors.
+                    if temp is not None and 0 <= temp <= 150:
+                        metrics['temps'][name] = temp
+                    else:
+                        if config.get("debug"):
+                            print(f"Skipping invalid temp for {name}: {temp}°C")
                 except Exception:
                     continue
         except Exception:
@@ -99,24 +164,25 @@ def get_current_metrics(jetson):
         except Exception:
             metrics['power'] = 0
 
-    # 2. vLLM Tokens/Sec
-    current_tokens = get_vllm_tokens()
-    current_time = time.time()
-    tps = 0.0
-    
-    if current_tokens is not None:
-        if last_vllm_tokens is not None and last_vllm_time is not None:
-            delta_tokens = current_tokens - last_vllm_tokens
-            delta_time = current_time - last_vllm_time
-            if delta_time > 0:
-                tps = delta_tokens / delta_time
-        last_vllm_tokens = current_tokens
-        last_vllm_time = current_time
-        
-    metrics['tps'] = tps
+    # 2. NVMe Temps (Async)
+    try:
+        nvme_device = '/dev/nvme0'
+        if os.path.exists(nvme_device):
+            # Run the synchronous get_nvme_temp in an executor
+            nvme_temp = await loop.run_in_executor(None, get_nvme_temp, nvme_device)
+            if nvme_temp is not None:
+                metrics['temps']['nvme0'] = round(nvme_temp, 1)
+                if config.get("debug"):
+                    print(f"DEBUG: NVMe temp for {nvme_device}: {nvme_temp}°C")
+    except Exception as e:
+        if config.get("debug"):
+            print(f"DEBUG: Exception fetching NVMe temps: {e}")
+
+    # 3. vLLM Tokens/Sec
+    metrics['tps'] = await loop.run_in_executor(None, tps_calculator.calculate)
     return metrics
 
-async def influx_push_task(jetson):
+async def influx_push_task(jetson, tps_calculator):
     interval = config.get("poll_interval_seconds", 10)
     if not config.get("influx_db"):
         print("InfluxDB writing is disabled in config.")
@@ -128,7 +194,7 @@ async def influx_push_task(jetson):
     
     while True:
         try:
-            metrics = get_current_metrics(jetson)
+            metrics = await get_current_metrics(jetson, tps_calculator)
             if not metrics:
                 await asyncio.sleep(interval)
                 continue
@@ -166,7 +232,8 @@ async def status_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     jetson = context.bot_data.get('jetson')
-    metrics = get_current_metrics(jetson)
+    tps_calculator = context.bot_data.get('tps_calculator')
+    metrics = await get_current_metrics(jetson, tps_calculator)
     
     if not metrics:
         await update.message.reply_text("Metrics are currently unavailable.")
@@ -180,10 +247,18 @@ async def status_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         pass
     
     temps = metrics.get('temps', {})
-    cpu_temp = temps.get('CPU', temps.get('cpu', 'N/A'))
-    gpu_temp = temps.get('GPU', temps.get('gpu', 'N/A'))
-    ssd_temp = temps.get('NVMe', temps.get('nvme', 'N/A'))
     
+    # Use lowercase keys to match jtop output
+    cpu_temp = temps.get('cpu', '–')
+    
+    # Use 'tj' (Thermal Junction) as the primary Core/GPU temp because 
+    # 'gpu' temp is often -256 when idle on Orin AGX. 
+    # 'tj' represents the actual silicon temperature of the CPU/GPU complex.
+    gpu_temp = temps.get('tj', temps.get('gpu', '–'))
+    
+    soc_temp = temps.get('soc0', '–')
+    ssd_temp = temps.get('nvme0', '–')
+
     msg = (
         f"🤖 *Jetson Orin AGX Status*\n\n"
         f"⚡ *vLLM TPS*: `{metrics.get('tps', 0):.2f} tokens/s`\n"
@@ -192,7 +267,8 @@ async def status_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"🔋 *Power*: `{metrics.get('power', 0) / 1000:.2f} W`\n"
         f"🌡️ *Temperatures*:\n"
         f"  • CPU: `{cpu_temp}°C`\n"
-        f"  • GPU: `{gpu_temp}°C`\n"
+        f"  • Core (Tj): `{gpu_temp}°C`\n"  # Renamed from GPU to Core (Tj) for accuracy
+        f"  • SoC: `{soc_temp}°C`\n"
         f"  • SSD: `{ssd_temp}°C`\n"
     )
     await update.message.reply_text(msg, parse_mode='Markdown')
@@ -202,14 +278,18 @@ async def main():
     jetson = jtop()
     jetson.start()
     
+    influx_tps_calculator = TpsCalculator()
+    bot_tps_calculator = TpsCalculator()
+    
     app = Application.builder().token(TELEGRAM_BOT_TOKEN).build()
     app.bot_data['jetson'] = jetson
+    app.bot_data['tps_calculator'] = bot_tps_calculator
     app.add_handler(CommandHandler("status", status_command))
     app.add_handler(CommandHandler("vitals", status_command))
 
-    asyncio.create_task(influx_push_task(jetson))
+    influx_task = asyncio.create_task(influx_push_task(jetson, influx_tps_calculator))
     
-    print("Starting Telegram polling...")
+    print("Starting Telegram bot polling...")
     await app.initialize()
     await app.start()
     await app.updater.start_polling()
@@ -218,6 +298,7 @@ async def main():
         while True:
             await asyncio.sleep(3600)
     except asyncio.CancelledError:
+        influx_task.cancel()
         pass
     finally:
         await app.updater.stop()
