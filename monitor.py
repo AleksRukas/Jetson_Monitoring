@@ -78,48 +78,85 @@ class TpsCalculator:
     """A helper class to encapsulate TPS calculation state."""
     def __init__(self):
         self._last_tokens = None
+        self._last_seconds = None
         self._last_time = None
-        # Parse Prometheus generation tokens counter for vLLM and llama.cpp (including scientific notation)
-        # Note: llama.cpp only updates tokens_predicted_total after a request finishes,
-        # whereas n_decode_total + spec_decode_num_accepted_tokens_total increments live on every step.
-        self._llm_gen_re = re.compile(
-            r"^(?:vllm:generation_tokens_total|llamacpp:n_decode_total|llamacpp:spec_decode_num_accepted_tokens_total)(?:\{[^}]*\})?\s+([0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)"
+        self._last_backend = None
+        num_pat = r"([0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)"
+        # vLLM counter (uses wall-clock dt)
+        self._vllm_gen_re = re.compile(
+            rf"^vllm:generation_tokens_total(?:\{{[^}}]*\}})?\s+{num_pat}"
+        )
+        # llama.cpp counters (uses exact GPU decode seconds for benchmark-accurate TPS, including MTP)
+        self._llama_gen_re = re.compile(
+            rf"^llamacpp:tokens_predicted_total(?:\{{[^}}]*\}})?\s+{num_pat}"
+        )
+        self._llama_sec_re = re.compile(
+            rf"^llamacpp:tokens_predicted_seconds_total(?:\{{[^}}]*\}})?\s+{num_pat}"
         )
 
-    def _get_total_tokens(self):
+    def _get_metrics(self):
         try:
             res = requests.get(config["llm_metrics"], timeout=5)
             res.raise_for_status()
-            gen_tokens = 0
-            found = False
+            vllm_tokens = 0.0
+            vllm_found = False
+            llama_tokens = None
+            llama_seconds = None
             for line in res.text.splitlines():
-                gen_match = self._llm_gen_re.match(line)
-                if gen_match:
-                    gen_tokens += float(gen_match.group(1))
-                    found = True
-            if not found:
+                m = self._vllm_gen_re.match(line)
+                if m:
+                    vllm_tokens += float(m.group(1))
+                    vllm_found = True
+                    continue
+                m = self._llama_gen_re.match(line)
+                if m:
+                    llama_tokens = float(m.group(1))
+                    continue
+                m = self._llama_sec_re.match(line)
+                if m:
+                    llama_seconds = float(m.group(1))
+            if llama_tokens is not None and llama_seconds is not None:
                 if config.get("debug"):
-                    print(f"DEBUG: LLM metrics returned but no matching lines. URL: {config['llm_metrics']}")
-                    print(f"DEBUG: First 500 chars of response:\n{res.text[:500]}")
-                return None
+                    print(f"DEBUG: llama.cpp tokens={llama_tokens}, seconds={llama_seconds}")
+                return ("llamacpp", llama_tokens, llama_seconds)
+            if vllm_found:
+                if config.get("debug"):
+                    print(f"DEBUG: vLLM generation tokens: {vllm_tokens}")
+                return ("vllm", vllm_tokens, None)
             if config.get("debug"):
-                print(f"DEBUG: LLM generation tokens: {gen_tokens}")
-            return gen_tokens
+                print(f"DEBUG: LLM metrics returned but no matching lines. URL: {config['llm_metrics']}")
+                print(f"DEBUG: First 500 chars of response:\n{res.text[:500]}")
+            return None
         except requests.RequestException as e:
             if config.get("debug"):
                 print(f"Error fetching LLM metrics: {e}")
             return None
 
     def calculate(self):
-        current_tokens = self._get_total_tokens()
+        sample = self._get_metrics()
         current_time = time.time()
         tps = 0.0
-        if current_tokens is not None and self._last_tokens is not None and self._last_time is not None:
-            dt = current_time - self._last_time
-            if dt > 0:
-                tps = (current_tokens - self._last_tokens) / dt
-        self._last_tokens = current_tokens
-        self._last_time = current_time
+        if sample is not None:
+            backend, current_tokens, current_seconds = sample
+            if self._last_backend == backend and self._last_tokens is not None:
+                delta_tokens = current_tokens - self._last_tokens
+                if backend == "llamacpp" and self._last_seconds is not None:
+                    delta_sec = current_seconds - self._last_seconds
+                    if delta_tokens > 0 and delta_sec > 0:
+                        tps = delta_tokens / delta_sec
+                elif backend == "vllm" and self._last_time is not None:
+                    dt = current_time - self._last_time
+                    if delta_tokens > 0 and dt > 0:
+                        tps = delta_tokens / dt
+            self._last_backend = backend
+            self._last_tokens = current_tokens
+            self._last_seconds = current_seconds
+            self._last_time = current_time
+        else:
+            self._last_backend = None
+            self._last_tokens = None
+            self._last_seconds = None
+            self._last_time = current_time
         return tps if tps > 0 else 0.0
 
 async def get_current_metrics(jetson, tps_calculator):

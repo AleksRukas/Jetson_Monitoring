@@ -5,7 +5,7 @@ A lightweight, container-ready Python monitoring service designed specifically f
 ## ✨ Features
 
 - **🖥️ Hardware Monitoring**: Tracks CPU/GPU utilization, memory usage, power consumption (Watts), and thermal data across multiple zones (CPU, GPU, NVMe).
-- **⚡ LLM Metrics**: Fetches and calculates generation tokens-per-second (TPS) throughput directly from your **vLLM** (`vllm:generation_tokens_total`) or **`llama.cpp` (`llamacpp:n_decode_total`)** Prometheus `/metrics` endpoint.
+- **⚡ LLM Metrics**: Fetches and calculates generation tokens-per-second (TPS) throughput directly from your **vLLM** (`vllm:generation_tokens_total`) or **`llama.cpp` (`llamacpp:tokens_predicted_total` / `llamacpp:tokens_predicted_seconds_total`)** Prometheus `/metrics` endpoint.
 - **📊 InfluxDB & Grafana**: Continuously streams time-series data to InfluxDB, paired with a pre-configured Grafana dashboard template for gorgeous, real-time visual dashboards.
 - **🤖 Telegram Bot Integration**: Offers on-demand vitals and status reports via Telegram commands (`/status` or `/vitals`).
 
