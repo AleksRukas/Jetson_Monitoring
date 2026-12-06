@@ -81,9 +81,9 @@ class TpsCalculator:
         self._last_time = None
         # Parse Prometheus generation tokens counter for vLLM and llama.cpp (including scientific notation)
         # Note: llama.cpp only updates tokens_predicted_total after a request finishes,
-        # whereas n_decode_total increments live on every decode step.
+        # whereas n_decode_total + spec_decode_num_accepted_tokens_total increments live on every step.
         self._llm_gen_re = re.compile(
-            r"^(?:vllm:generation_tokens_total|llamacpp:n_decode_total)(?:\{[^}]*\})?\s+([0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)"
+            r"^(?:vllm:generation_tokens_total|llamacpp:n_decode_total|llamacpp:spec_decode_num_accepted_tokens_total)(?:\{[^}]*\})?\s+([0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)"
         )
 
     def _get_total_tokens(self):
